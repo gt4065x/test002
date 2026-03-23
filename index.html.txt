@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학생 출석 관리 시스템</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-blue: #2563eb;
+            --light-blue: #eff6ff;
+            --dark-blue: #1e3a8a;
+            --bg-gradient: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+            --attendance-color: #10b981;
+            --absence-color: #ef4444;
+            --tardy-color: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 600px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            overflow: hidden;
+            margin-top: 40px;
+        }
+
+        /* Header */
+        .header {
+            background: var(--dark-blue);
+            color: white;
+            padding: 24px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        /* Input Section */
+        .input-section {
+            padding: 24px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        input[type="text"] {
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary-blue);
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        button {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            color: white;
+            transition: opacity 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-attendance { background-color: var(--attendance-color); }
+        .btn-absence { background-color: var(--absence-color); }
+        .btn-tardy { background-color: var(--tardy-color); }
+
+        /* List Section */
+        .list-section {
+            padding: 24px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .list-header {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #6b7280;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .attendance-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--light-blue);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .student-info .name {
+            font-weight: 600;
+            color: var(--dark-blue);
+        }
+
+        .student-info .time {
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-left: 8px;
+        }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .button-group {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>출석 체크 시스템</h1>
+        </div>
+
+        <div class="input-section">
+            <div class="input-group">
+                <input type="text" id="studentName" placeholder="학생 이름을 입력하세요" autocomplete="off">
+                <div class="button-group">
+                    <button class="btn-attendance" onclick="submitAttendance('출석')">출석</button>
+                    <button class="btn-absence" onclick="submitAttendance('결석')">결석</button>
+                    <button class="btn-tardy" onclick="submitAttendance('지각')">지각</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="list-section">
+            <div class="list-header">
+                <span>최근 기록</span>
+                <span id="recordCount">0건</span>
+            </div>
+            <div id="attendanceList">
+                <!-- 기록이 여기에 동적으로 추가됩니다 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, serverTimestamp, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // --- Firebase 설정 (여기에 자신의 설정을 넣으세요) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCsGjUUnreYzPrhVKMzzlEViJ_RtXC4EV4",
+  authDomain: "test002-e4301.firebaseapp.com",
+  projectId: "test002-e4301",
+  storageBucket: "test002-e4301.firebasestorage.app",
+  messagingSenderId: "1070788120224",
+  appId: "1:1070788120224:web:d7dc5840b18e101bb543c5"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const attendanceCol = collection(db, "attendance");
+
+        // 데이터 저장 함수
+        window.submitAttendance = async (status) => {
+            const nameInput = document.getElementById('studentName');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                alert("학생 이름을 입력해주세요.");
+                return;
+            }
+
+            try {
+                await addDoc(attendanceCol, {
+                    name: name,
+                    status: status,
+                    timestamp: serverTimestamp()
+                });
+                nameInput.value = ""; // 입력란 초기화
+            } catch (error) {
+                console.error("저장 실패: ", error);
+                alert("데이터 저장 중 오류가 발생했습니다.");
+            }
+        };
+
+        // 데이터 실시간 감시 및 렌더링
+        const q = query(attendanceCol, orderBy("timestamp", "desc"));
+        onSnapshot(q, (snapshot) => {
+            const listContainer = document.getElementById('attendanceList');
+            const recordCountText = document.getElementById('recordCount');
+            listContainer.innerHTML = "";
+            
+            recordCountText.innerText = `${snapshot.size}건`;
+
+            snapshot.forEach((doc) => {
+                const data = doc.data();
+                const time = data.timestamp ? data.timestamp.toDate().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : "기록중...";
+                
+                const item = document.createElement('div');
+                item.className = 'attendance-item';
+                
+                // 상태별 배지 색상 결정
+                let statusColor = 'var(--attendance-color)';
+                if(data.status === '결석') statusColor = 'var(--absence-color)';
+                if(data.status === '지각') statusColor = 'var(--tardy-color)';
+
+                item.innerHTML = `
+                    <div class="student-info">
+                        <span class="name">${data.name}</span>
+                        <span class="time">${time}</span>
+                    </div>
+                    <div class="status-badge" style="background-color: ${statusColor}">
+                        ${data.status}
+                    </div>
+                `;
+                listContainer.appendChild(item);
+            });
+        });
+    </script>
+</body>
+</html>
